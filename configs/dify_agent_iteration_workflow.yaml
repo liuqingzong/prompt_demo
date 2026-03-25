@@ -1,0 +1,430 @@
+app:
+  description: ''
+  icon: 🎯
+  icon_background: '#E0E7FF'
+  icon_type: emoji
+  mode: advanced-chat
+  name: Agent数据查询助手
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: |-
+      我是智能数据查询助手
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        sourceType: start
+        targetType: llm
+      id: 1742751600000-start-agent_planner
+      source: '1742751600000'
+      sourceHandle: source
+      target: agent_planner
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: agent_planner-parse_plan
+      source: agent_planner
+      sourceHandle: source
+      target: parse_plan
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: iteration
+      id: parse_plan-iteration_executor
+      source: parse_plan
+      sourceHandle: source
+      target: iteration_executor
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: iteration
+        targetType: llm
+      id: iteration_executor-final_response
+      source: iteration_executor
+      sourceHandle: source
+      target: final_response
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: final_response-answer
+      source: final_response
+      sourceHandle: source
+      target: answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: true
+        iteration_id: iteration_executor
+        sourceType: iteration-start
+        targetType: llm
+      id: iteration_start-step_executor
+      source: iteration_start
+      sourceHandle: source
+      target: step_executor
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: true
+        iteration_id: iteration_executor
+        sourceType: llm
+        targetType: iteration-end
+      id: step_executor-iteration_end
+      source: step_executor
+      sourceHandle: source
+      target: iteration_end
+      targetHandle: target
+      type: custom
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables: []
+      height: 73
+      id: '1742751600000'
+      position:
+        x: 80
+        y: 300
+      positionAbsolute:
+        x: 80
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.3
+          mode: chat
+          name: gpt-4o
+          provider: openai
+        prompt_template:
+        - role: system
+          text: |-
+            # Role
+            你是一个智能数据查询规划 Agent。将用户的自然语言查询拆解为可执行的步骤序列。
+
+            ## 数据源能力
+            - API 查询：筛送、排序、字段选择
+            - 本地统计：count, sum, avg, max, min, group_by
+
+            ## 输出格式
+            必须输出如下 JSON结构：
+            {"steps": [{"step_id": 1, "type": "filter", "description": "描述", "api_request": {"filter": {}, "fields": [], "limit": 1000}}, {"step_id": 2, "type": "aggregate", "description": "统计", "input_from": 1, "aggregate_config": {"operation": "avg", "field": "salary", "group_by": []}}]}
+
+            ## 步骤类型
+            - filter: 调用API获取数据
+            - aggregate: 本地统计计算
+        - role: user
+          text: |-
+            用户查询：{{#sys.query#}}
+
+            请输出JSON格式的执行步骤：
+        selected: false
+        title: Agent步骤规划
+        type: llm
+        vision:
+          enabled: false
+      height: 52
+      id: agent_planner
+      position:
+        x: 380
+        y: 300
+      positionAbsolute:
+        x: 380
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: |-
+          def main(agent_output: str):
+              import json
+              try:
+                  text = agent_output.strip()
+                  start = text.find('{')
+                  end = text.rfind('}') + 1
+                  if start >= 0 and end > start:
+                      text = text[start:end]
+                  plan = json.loads(text)
+                  steps = plan.get('steps', [])
+                  return {"steps_array": json.dumps(steps), "total_steps": len(steps)}
+              except:
+                  return {"steps_array": "[]", "total_steps": 0}
+        code_language: python3
+        outputs:
+          steps_array:
+            children: null
+            type: string
+          total_steps:
+            children: null
+            type: number
+        selected: false
+        title: 解析执行计划
+        type: code
+        variables:
+        - value_selector:
+          - agent_planner
+          - output
+          variable: agent_output
+      height: 52
+      id: parse_plan
+      position:
+        x: 680
+        y: 300
+      positionAbsolute:
+        x: 680
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        error_handle_mode: terminated
+        flatten_output: true
+        is_parallel: false
+        iterator_selector:
+        - parse_plan
+        - steps_array
+        output_selector: []
+        parallel_nums: 10
+        selected: false
+        start_node_id: iteration_executorstart
+        title: 迭代执行步骤
+        type: iteration
+      height: 250
+      id: iteration_executor
+      position:
+        x: 980
+        y: 200
+      positionAbsolute:
+        x: 980
+        y: 200
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 350
+      zIndex: 1
+    - data:
+        desc: ''
+        isInIteration: true
+        selected: false
+        title: ''
+        type: iteration-start
+      draggable: false
+      height: 48
+      id: iteration_executorstart
+      parentId: iteration_executor
+      position:
+        x: 30
+        y: 80
+      positionAbsolute:
+        x: 1010
+        y: 280
+      selectable: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom-iteration-start
+      width: 44
+      zIndex: 1002
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.3
+          mode: chat
+          name: gpt-4o
+          provider: openai
+        prompt_template:
+        - role: system
+          text: |-
+            执行当前步骤。输出执行结果。
+        - role: user
+          text: |-
+            当前步骤：{{#iteration_executor.item#}}
+            请输出执行结果。
+        selected: false
+        title: 步骤执行
+        type: llm
+        vision:
+          enabled: false
+      height: 52
+      id: step_executor
+      parentId: iteration_executor
+      position:
+        x: 120
+        y: 80
+      positionAbsolute:
+        x: 1100
+        y: 280
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 180
+    - data:
+        selected: false
+        title: 迭代结束
+        type: iteration-end
+        outputs:
+          output:
+            children: null
+            type: array
+      height: 52
+      id: iteration_end
+      parentId: iteration_executor
+      position:
+        x: 220
+        y: 80
+      positionAbsolute:
+        x: 1200
+        y: 280
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 100
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: gpt-4o
+          provider: openai
+        prompt_template:
+        - role: system
+          text: |-
+            基于执行结果生成最终回复。
+        - role: user
+          text: |-
+            执行结果：{{#iteration_executor.output#}}
+            请生成回复。
+        selected: false
+        title: 生成最终回复
+        type: llm
+        vision:
+          enabled: false
+      height: 52
+      id: final_response
+      position:
+        x: 1400
+        y: 300
+      positionAbsolute:
+        x: 1400
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#final_response.output.text#}}'
+        selected: false
+        title: 最终输出
+        type: answer
+        variables: []
+      height: 103
+      id: answer
+      position:
+        x: 1700
+        y: 300
+      positionAbsolute:
+        x: 1700
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1
+  rag_pipeline_variables: []

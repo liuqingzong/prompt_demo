@@ -1,0 +1,475 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 测试
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        sourceType: start
+        targetType: llm
+      id: start-intent_decomposition
+      source: start
+      sourceHandle: source
+      target: intent_decomposition
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: template-transform
+      id: intent_decomposition-build_api_request
+      source: intent_decomposition
+      sourceHandle: source
+      target: build_api_request
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: template-transform
+        targetType: http-request
+      id: build_api_request-call_data_api
+      source: build_api_request
+      sourceHandle: source
+      target: call_data_api
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: http-request
+        targetType: code
+      id: call_data_api-local_aggregate
+      source: call_data_api
+      sourceHandle: source
+      target: local_aggregate
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: llm
+      id: local_aggregate-format_result
+      source: local_aggregate
+      sourceHandle: source
+      target: format_result
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: format_result-answer
+      source: format_result
+      sourceHandle: source
+      target: answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables: []
+      height: 73
+      id: start
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}
+
+
+            {{#sys.files#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: gpt-4o
+          provider: openai
+        prompt_template:
+        - role: system
+          text: |
+            # Role
+            你是一个数据查询规划助手。请分析用户查询意图。
+
+            ## 数据源能力
+            - 筛选：根据字段条件筛选数据，支持 eq, ne, gt, gte, lt, lte, in, contains
+            - 排序：对特定字段升序/降序排列
+            - 聚合统计：count, sum, avg, max, min
+            - 分组：支持多字段分组
+
+            ## 用户查询
+            {{query}}
+
+            ## 输出要求
+            请以 JSON 格式输出，**不要包含任何其他文字**：
+
+            ```json
+            {
+              "filter": { "API筛选条件对象" },
+              "sort": { "排序对象，无则为null" },
+              "fields": [ "需要返回的字段列表" ],
+              "aggregate": {
+                "operation": "avg/sum/count/max/min",
+                "field": "统计字段名",
+                "group_by": ["分组字段"] | null
+              }
+            }
+            ```
+
+            ## 聚合关键词
+            - "平均/均值" → avg
+            - "总计/总和" → sum
+            - "数量/多少" → count
+            - "最大/最高" → max
+            - "最小/最低" → min
+            - "按X分组" → group_by: ["X"]
+        selected: false
+        title: 意图分解
+        type: llm
+        vision:
+          enabled: false
+      height: 52
+      id: intent_decomposition
+      position:
+        x: 380
+        y: 282
+      positionAbsolute:
+        x: 380
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        selected: false
+        template: '{{ decomposition }}'
+        title: 构建API请求
+        type: template-transform
+        variables:
+        - value_selector:
+          - intent_decomposition
+          - output
+          variable: decomposition
+      height: 52
+      id: build_api_request
+      position:
+        x: 680
+        y: 282
+      positionAbsolute:
+        x: 680
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: []
+          type: raw
+          content: '{{build_api_request.output}}'
+        headers: ''
+        method: POST
+        params: ''
+        retry_config:
+          max_retries: 3
+          retry_enabled: true
+          retry_interval: 100
+        selected: false
+        ssl_verify: true
+        timeout:
+          max_connect_timeout: 0
+          max_read_timeout: 0
+          max_write_timeout: 0
+        title: HTTP 请求
+        type: http-request
+        url: https://your-api-domain.com/query
+        variables: []
+      height: 82
+      id: call_data_api
+      position:
+        x: 982
+        y: 282
+      positionAbsolute:
+        x: 982
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: |
+          def main(api_response: str, aggregate_config: str):
+              import json
+              from collections import defaultdict
+
+              try:
+                  api_data = json.loads(api_response) if isinstance(api_response, str) else api_response
+              except:
+                  api_data = {"data": []}
+
+              try:
+                  agg_config = json.loads(aggregate_config) if isinstance(aggregate_config, str) else aggregate_config
+              except:
+                  agg_config = None
+
+              if isinstance(api_data, dict):
+                  data = api_data.get('data', api_data.get('result', []))
+              elif isinstance(api_data, list):
+                  data = api_data
+              else:
+                  data = []
+
+              if not agg_config:
+                  return {"type": "raw", "data": data}
+
+              operation = agg_config.get('operation')
+              field = agg_config.get('field')
+              group_by = agg_config.get('group_by')
+
+              def safe_get(dic, key, default=None):
+                  try:
+                      return dic.get(key, default)
+                  except:
+                      return default
+
+              def to_number(value):
+                  try:
+                      return float(value)
+                  except:
+                      return 0
+
+              if not data:
+                  return {"type": "empty", "message": "无数据返回"}
+
+              if group_by:
+                  groups = defaultdict(list)
+                  for item in data:
+                      key = tuple(safe_get(item, g) for g in group_by)
+                      groups[key].append(item)
+
+                  stats = []
+                  for key, items in groups.items():
+                      stat = dict(zip(group_by, key))
+                      values = [to_number(safe_get(item, field, 0)) for item in items if safe_get(item, field) is not None]
+
+                      if operation == 'count':
+                          stat['result'] = len(items)
+                      elif operation == 'sum':
+                          stat['result'] = round(sum(values), 2)
+                      elif operation == 'avg':
+                          stat['result'] = round(sum(values) / len(values), 2) if values else 0
+                      elif operation == 'max':
+                          stat['result'] = max(values) if values else None
+                      elif operation == 'min':
+                          stat['result'] = min(values) if values else None
+
+                      stats.append(stat)
+
+                  return {"type": "grouped", "data": stats, "group_by": group_by}
+              else:
+                  values = [to_number(safe_get(item, field, 0)) for item in data if safe_get(item, field) is not None]
+
+                  if operation == 'count':
+                      return {"type": "single", "operation": "count", "result": len(data), "field": field}
+                  elif operation == 'sum':
+                      return {"type": "single", "operation": "sum", "result": round(sum(values), 2), "field": field}
+                  elif operation == 'avg':
+                      return {"type": "single", "operation": "avg", "result": round(sum(values) / len(values), 2) if values else 0, "field": field}
+                  elif operation == 'max':
+                      return {"type": "single", "operation": "max", "result": max(values) if values else None, "field": field}
+                  elif operation == 'min':
+                      return {"type": "single", "operation": "min", "result": min(values) if values else None, "field": field}
+                  else:
+                      return {"type": "raw", "data": data}
+        code_language: python3
+        outputs:
+          result:
+            children: null
+            type: string
+        selected: false
+        title: 本地聚合计算
+        type: code
+        variables:
+        - value_selector:
+          - call_data_api
+          - output
+          variable: api_response
+        - value_selector:
+          - intent_decomposition
+          - output
+          variable: aggregate_config
+      height: 52
+      id: local_aggregate
+      position:
+        x: 1284
+        y: 282
+      positionAbsolute:
+        x: 1284
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}
+
+
+            {{#sys.files#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.7
+          mode: chat
+          name: gpt-4o
+          provider: openai
+        prompt_template:
+        - role: system
+          text: |
+            # Role
+            你是一个数据查询结果解释助手。
+
+            ## 用户原始查询
+            {{query}}
+
+            ## 查询/统计结果
+            ```json
+            {{local_aggregate.output}}
+            ```
+
+            ## 任务
+            请用简洁自然的语言向用户解释结果：
+            1. 说明查询了哪些数据
+            2. 如果有统计数据，清晰展示统计结果（数值保留2位小数）
+            3. 如有分组，展示分组维度
+            4. 如果是原始数据列表，清晰展示
+            5. 直接输出解释文字
+        selected: false
+        title: 结果格式化
+        type: llm
+        vision:
+          enabled: false
+      height: 52
+      id: format_result
+      position:
+        x: 1580
+        y: 282
+      positionAbsolute:
+        x: 1580
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#format_result.output.text#}}'
+        selected: false
+        title: 最终响应
+        type: answer
+        variables: []
+      height: 103
+      id: answer
+      position:
+        x: 1880
+        y: 282
+      positionAbsolute:
+        x: 1880
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: 0
+      y: 0
+      zoom: 1
+  rag_pipeline_variables: []
